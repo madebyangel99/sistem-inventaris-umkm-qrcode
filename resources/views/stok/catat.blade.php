@@ -22,6 +22,17 @@
         </div>
     </div>
 
+    @if(isset($errors) && $errors->any())
+        <div class="alert alert-danger" role="alert">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px;">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div>
+                <strong>Validasi Server Menolak Transaksi:</strong> {{ $errors->first() }}
+            </div>
+        </div>
+    @endif
+
     <div class="grid grid-cols-2 gap-4">
         {{-- Kolom Kiri: Pilih Barang (Scan QR + Manual Autocomplete) --}}
         <div class="card">
@@ -40,10 +51,7 @@
                     </div>
                     <div class="flex items-center justify-between gap-2 mt-2 flex-wrap">
                         <span class="text-xs text-muted">Arahkan kamera ke label QR barang.</span>
-                        <div class="flex gap-1">
-                            <button type="button" class="btn btn-outline btn-sm" onclick="simulateScan('BRG-001')">Simulasi Scan BRG-001</button>
-                            <button type="button" class="btn btn-outline btn-sm" onclick="simulateScan('BRG-004')">Simulasi Scan BRG-004</button>
-                        </div>
+                        <div class="flex gap-1" id="simulate-scan-buttons"></div>
                     </div>
                 </div>
 
@@ -102,8 +110,8 @@
 
                 <form id="catat-stok-form" action="/catat-stok" method="POST" onsubmit="submitTransaction(event)">
                     @csrf
-                    <input type="hidden" id="input-mode" name="jenis" value="keluar">
-                    <input type="hidden" id="input-barang-id" name="barang_id" value="">
+                    <input type="hidden" id="input-mode" name="jenis" value="{{ old('jenis', request('mode') === 'masuk' ? 'masuk' : 'keluar') }}">
+                    <input type="hidden" id="input-barang-id" name="barang_id" value="{{ old('barang_id', '') }}">
 
                     <div class="form-group">
                         <label for="input-jumlah" class="form-label">Jumlah</label>
@@ -115,8 +123,8 @@
                                 type="number"
                                 min="1"
                                 step="1"
-                                value="1"
-                                class="form-control num"
+                                value="{{ old('jumlah', 1) }}"
+                                class="form-control num @error('jumlah') is-invalid @enderror"
                                 style="text-align:center;font-weight:700;font-size:1.05rem;"
                                 oninput="validateFormState()"
                             >
@@ -133,6 +141,7 @@
                             id="input-catatan"
                             name="catatan"
                             type="text"
+                            value="{{ old('catatan', '') }}"
                             class="form-control"
                             placeholder="Contoh: Penjualan tunai / Kulakan Supplier A / Rusak"
                         >
@@ -152,16 +161,12 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script>
 (function () {
-    const items = [
-        { id: 1, kode: 'BRG-001', nama: 'Kopi Arabika 250g', kategori: 'Bahan Minuman', satuan: 'pcs', stok: 18, min: 10 },
-        { id: 2, kode: 'BRG-002', nama: 'Susu UHT Full Cream 1L', kategori: 'Susu & Dairy', satuan: 'dus', stok: 6, min: 8 },
-        { id: 3, kode: 'BRG-003', nama: 'Teh Matcha Bubuk 500g', kategori: 'Bahan Minuman', satuan: 'pcs', stok: 14, min: 5 },
-        { id: 4, kode: 'BRG-004', nama: 'Gula Aren Cair 1L', kategori: 'Pemanis', satuan: 'botol', stok: 3, min: 6 },
-        { id: 5, kode: 'BRG-005', nama: 'Sirup Vanilla 750ml', kategori: 'Pemanis', satuan: 'botol', stok: 0, min: 4 },
-        { id: 6, kode: 'BRG-006', nama: 'Cup Plastik 16oz (50pcs)', kategori: 'Kemasan', satuan: 'pack', stok: 25, min: 10 },
-    ];
+    const items = @json($itemsPayload ?? []);
+    const initialBarangId = @json(old('barang_id'));
+    const initialSelectedCode = @json(request('selected'));
+    const initialMode = @json(old('jenis', request('mode') === 'masuk' ? 'masuk' : 'keluar'));
 
-    let mode = new URLSearchParams(window.location.search).get('mode') === 'masuk' ? 'masuk' : 'keluar';
+    let mode = initialMode === 'masuk' ? 'masuk' : 'keluar';
     let selectedItem = null;
     let qrScanner = null;
     let cameraActive = false;
@@ -183,11 +188,18 @@
 
     function renderQuickChips() {
         const wrap = document.getElementById('quick-pick-chips');
-        wrap.innerHTML = items.slice(0, 4).map(it => `
-            <button type="button" class="btn btn-outline btn-sm" onclick="selectItemByCode('${it.kode}')">
-                ${it.kode} · ${it.nama.split(' ').slice(0, 2).join(' ')} (${it.stok})
+        wrap.innerHTML = items.slice(0, 5).map(it => `
+            <button type="button" class="btn btn-outline btn-sm" onclick="selectItemByCode('${InventoryUI.escapeHtml(it.kode)}')">
+                ${InventoryUI.escapeHtml(it.kode)} · ${InventoryUI.escapeHtml(it.nama.split(' ').slice(0, 2).join(' '))} (${it.stok})
             </button>
         `).join('');
+
+        const simWrap = document.getElementById('simulate-scan-buttons');
+        if (simWrap) {
+            simWrap.innerHTML = items.slice(0, 2).map(it => `
+                <button type="button" class="btn btn-outline btn-sm" onclick="simulateScan('${InventoryUI.escapeHtml(it.kode)}')">Simulasi Scan ${InventoryUI.escapeHtml(it.kode)}</button>
+            `).join('');
+        }
     }
 
     window.setMode = function (nextMode) {
@@ -223,12 +235,12 @@
             list.innerHTML = matches.map(it => {
                 const st = getStatusInfo(it);
                 return `
-                    <button type="button" onclick="selectItemByCode('${it.kode}')" style="width:100%;text-align:left;padding:0.65rem 0.85rem;border:none;background:#FFFFFF;border-bottom:1px solid #F1F5F9;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
+                    <button type="button" onclick="selectItemByCode('${InventoryUI.escapeHtml(it.kode)}')" style="width:100%;text-align:left;padding:0.65rem 0.85rem;border:none;background:#FFFFFF;border-bottom:1px solid #F1F5F9;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
                         <div>
-                            <div class="font-semibold" style="color:var(--primary);">${it.nama}</div>
-                            <div class="text-xs text-muted font-mono">${it.kode} · ${it.kategori}</div>
+                            <div class="font-semibold" style="color:var(--primary);">${InventoryUI.escapeHtml(it.nama)}</div>
+                            <div class="text-xs text-muted font-mono">${InventoryUI.escapeHtml(it.kode)} · ${InventoryUI.escapeHtml(it.kategori)}</div>
                         </div>
-                        <span class="badge ${st.cls}">${it.stok} ${it.satuan}</span>
+                        <span class="badge ${st.cls}">${it.stok} ${InventoryUI.escapeHtml(it.satuan)}</span>
                     </button>
                 `;
             }).join('');
@@ -237,7 +249,7 @@
     };
 
     window.selectItemByCode = function (kode) {
-        const found = items.find(it => it.kode.toUpperCase() === kode.trim().toUpperCase());
+        const found = items.find(it => it.kode.toUpperCase() === String(kode || '').trim().toUpperCase());
         document.getElementById('autocomplete-list').classList.add('hidden');
         if (!found) {
             InventoryUI.showToast('Kode QR tidak dikenali: ' + kode, 'danger');
@@ -358,21 +370,10 @@
             renderSelectedItem();
             renderQuickChips();
             validateFormState();
-
             InventoryUI.showToast(
                 `Berhasil mencatat ${mode === 'keluar' ? 'barang keluar' : 'barang masuk'}: ${qty} ${selectedItem.satuan} ${selectedItem.nama}.`,
                 'success'
             );
-
-            if (selectedItem.stok <= selectedItem.min) {
-                setTimeout(() => {
-                    InventoryUI.showToast(
-                        `Perhatian: Stok barang "${selectedItem.nama}" sekarang menipis (sisa ${selectedItem.stok} ${selectedItem.satuan})!`,
-                        'warn'
-                    );
-                }, 400);
-            }
-
             document.getElementById('input-catatan').value = '';
             qtyInput.value = 1;
             validateFormState();
@@ -387,6 +388,14 @@
 
     renderQuickChips();
     setMode(mode);
+
+    if (initialBarangId) {
+        const byId = items.find(it => String(it.id) === String(initialBarangId));
+        if (byId) selectItemByCode(byId.kode);
+    } else if (initialSelectedCode) {
+        const byCode = items.find(it => it.kode.toUpperCase() === String(initialSelectedCode).toUpperCase());
+        if (byCode) selectItemByCode(byCode.kode);
+    }
 })();
 </script>
 @endpush

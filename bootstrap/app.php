@@ -17,6 +17,36 @@ $app = new Illuminate\Foundation\Application(
 
 /*
 |--------------------------------------------------------------------------
+| Configure Writable Storage Path On Serverless (Vercel)
+|--------------------------------------------------------------------------
+|
+| Vercel's serverless runtime mounts the project directory as read-only
+| and provides /tmp as the writable directory. Redirect Laravel's storage
+| path to /tmp/storage only when running on Vercel so local development
+| remains completely unchanged.
+|
+*/
+
+if (isset($_ENV['VERCEL']) || isset($_SERVER['VERCEL']) || getenv('VERCEL')) {
+    $storagePath = '/tmp/storage';
+    $app->useStoragePath($storagePath);
+
+    foreach ([
+        $storagePath.'/app',
+        $storagePath.'/framework/cache/data',
+        $storagePath.'/framework/sessions',
+        $storagePath.'/framework/views',
+        $storagePath.'/logs',
+        '/tmp/views',
+    ] as $dir) {
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
 | Bind Important Interfaces
 |--------------------------------------------------------------------------
 |

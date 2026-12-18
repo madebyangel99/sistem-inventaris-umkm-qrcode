@@ -12,16 +12,27 @@
 @endsection
 
 @section('content')
+@if(isset($errors) && $errors->any())
+    <div class="alert alert-danger mb-4" role="alert">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px;">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <div>
+            <strong>Koreksi Transaksi Ditolak:</strong> {{ $errors->first() }}
+        </div>
+    </div>
+@endif
+
 <div class="card mb-4">
     <div class="card-body">
         <div class="grid grid-cols-4 gap-3">
             <div class="form-group" style="margin-bottom:0;">
                 <label for="trx-date-from" class="form-label">Dari Tanggal</label>
-                <input id="trx-date-from" type="date" class="form-control" onchange="filterTransaksi()">
+                <input id="trx-date-from" type="date" class="form-control" value="{{ request('from') }}" onchange="filterTransaksi()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
                 <label for="trx-date-to" class="form-label">Sampai Tanggal</label>
-                <input id="trx-date-to" type="date" class="form-control" onchange="filterTransaksi()">
+                <input id="trx-date-to" type="date" class="form-control" value="{{ request('to') }}" onchange="filterTransaksi()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
                 <label for="trx-jenis" class="form-label">Jenis Transaksi</label>
@@ -33,7 +44,7 @@
             </div>
             <div class="form-group" style="margin-bottom:0;">
                 <label for="trx-search" class="form-label">Cari Barang / Staf</label>
-                <input id="trx-search" type="text" class="form-control" placeholder="Nama barang atau staf..." oninput="filterTransaksi()">
+                <input id="trx-search" type="text" class="form-control" value="{{ request('q') }}" placeholder="Nama barang atau staf..." oninput="filterTransaksi()">
             </div>
         </div>
     </div>
@@ -42,7 +53,7 @@
 <div class="card">
     <div class="card-header">
         <h2 class="card-title">Log Pergerakan Stok</h2>
-        <span class="text-xs text-muted">Koreksi / hapus transaksi otomatis mengembalikan stok barang</span>
+        <span class="text-xs text-muted">Koreksi / hapus transaksi otomatis mengembalikan stok barang (<code>StockService::rollbackTransaction</code>)</span>
     </div>
     <div class="table-wrap">
         <table class="table" id="transaksi-table">
@@ -62,13 +73,34 @@
     </div>
 </div>
 
+{{-- Modal Edit Catatan Transaksi --}}
+<x-modal id="modal-edit-trx" title="Edit Catatan Transaksi" size="sm">
+    <form id="form-edit-trx" action="/admin/transaksi/0" method="POST">
+        @csrf
+        @method('PATCH')
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="edit-trx-catatan" class="form-label">Catatan / Keterangan</label>
+            <input id="edit-trx-catatan" name="catatan" type="text" class="form-control" maxlength="255" placeholder="Contoh: Koreksi keterangan penjualan">
+        </div>
+    </form>
+    <x-slot:footer>
+        <button type="button" class="btn btn-outline" onclick="InventoryUI.closeModal('modal-edit-trx')">Batal</button>
+        <button type="submit" form="form-edit-trx" class="btn btn-primary">Simpan Catatan</button>
+    </x-slot:footer>
+</x-modal>
+
+{{-- Modal Batalkan / Rollback Transaksi --}}
 <x-modal id="modal-koreksi-trx" title="Koreksi / Batalkan Transaksi" size="sm">
     <p style="margin:0;">
         Batalkan transaksi <strong id="trx-cancel-info"></strong>? Stok barang akan <strong>otomatis dikembalikan</strong> seperti semula oleh sistem.
     </p>
     <x-slot:footer>
         <button type="button" class="btn btn-outline" onclick="InventoryUI.closeModal('modal-koreksi-trx')">Batal</button>
-        <button type="button" class="btn btn-danger" onclick="confirmCancelTrx()">Ya, Batalkan &amp; Kembalikan Stok</button>
+        <form id="form-koreksi-trx" action="/admin/transaksi/0" method="POST" style="margin:0;" onsubmit="confirmCancelTrx(event)">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn btn-danger">Ya, Batalkan &amp; Kembalikan Stok</button>
+        </form>
     </x-slot:footer>
 </x-modal>
 @endsection
@@ -76,14 +108,7 @@
 @push('scripts')
 <script>
 (function () {
-    let logs = [
-        { id: 105, tanggal: '2026-12-17', jam: '16:45', kode: 'BRG-001', barang: 'Kopi Arabika 250g', jenis: 'Keluar', jumlah: 4, satuan: 'pcs', staf: 'Rina Sari', catatan: 'Penjualan tunai' },
-        { id: 104, tanggal: '2026-12-17', jam: '15:20', kode: 'BRG-004', barang: 'Gula Aren Cair 1L', jenis: 'Keluar', jumlah: 2, satuan: 'botol', staf: 'Rina Sari', catatan: 'Pemakaian bar minuman' },
-        { id: 103, tanggal: '2026-12-17', jam: '13:10', kode: 'BRG-002', barang: 'Susu UHT Full Cream 1L', jenis: 'Masuk', jumlah: 24, satuan: 'dus', staf: 'Dedi Pratama', catatan: 'Kulakan Supplier Jaya' },
-        { id: 102, tanggal: '2026-12-16', jam: '18:05', kode: 'BRG-006', barang: 'Cup Plastik 16oz (50pcs)', jenis: 'Keluar', jumlah: 5, satuan: 'pack', staf: 'Dedi Pratama', catatan: 'Penjualan sore' },
-        { id: 101, tanggal: '2026-12-15', jam: '10:15', kode: 'BRG-005', barang: 'Sirup Vanilla 750ml', jenis: 'Keluar', jumlah: 3, satuan: 'botol', staf: 'Rina Sari', catatan: 'Pesanan catering' },
-    ];
-
+    let logs = @json($logsPayload ?? []);
     let targetId = null;
 
     function getFilteredLogs() {
@@ -106,41 +131,73 @@
         const tbody = document.getElementById('transaksi-tbody');
         tbody.innerHTML = list.length ? list.map(l => `
             <tr>
-                <td class="num text-muted">${l.tanggal} <span class="text-xs">${l.jam}</span></td>
+                <td class="num text-muted">${InventoryUI.escapeHtml(l.tanggal)} <span class="text-xs">${InventoryUI.escapeHtml(l.jam)}</span></td>
                 <td>
                     <div class="font-semibold">${InventoryUI.escapeHtml(l.barang)}</div>
                     <div class="font-mono text-xs text-muted">${InventoryUI.escapeHtml(l.kode)}</div>
                 </td>
-                <td><span class="badge ${l.jenis === 'Keluar' ? 'badge-habis' : 'badge-aman'}">${l.jenis} (${l.jenis === 'Keluar' ? '-' : '+'})</span></td>
-                <td class="num font-bold">${l.jumlah} ${l.satuan}</td>
+                <td><span class="badge ${l.jenis === 'Keluar' ? 'badge-habis' : 'badge-aman'}">${InventoryUI.escapeHtml(l.jenis)} (${l.jenis === 'Keluar' ? '-' : '+'})</span></td>
+                <td class="num font-bold">${l.jumlah} ${InventoryUI.escapeHtml(l.satuan)}</td>
                 <td>${InventoryUI.escapeHtml(l.staf)}</td>
                 <td class="text-muted">${InventoryUI.escapeHtml(l.catatan)}</td>
                 <td>
-                    <button type="button" class="btn btn-danger-soft btn-sm" onclick="askCancelTrx(${l.id})">Koreksi / Hapus</button>
+                    <div class="flex gap-1">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="openEditTrxModal(${l.id})">Edit Catatan</button>
+                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="askCancelTrx(${l.id})">Koreksi / Hapus</button>
+                    </div>
                 </td>
             </tr>
         `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:1.5rem;">Tidak ada log transaksi ditemukan.</td></tr>';
     };
 
+    window.openEditTrxModal = function (id) {
+        const row = logs.find(l => l.id === id);
+        if (!row) return;
+        document.getElementById('form-edit-trx').action = `/admin/transaksi/${row.id}`;
+        document.getElementById('edit-trx-catatan').value = row.catatan === '-' ? '' : row.catatan;
+        InventoryUI.openModal('modal-edit-trx');
+    };
+
     window.askCancelTrx = function (id) {
         targetId = id;
         const row = logs.find(l => l.id === id);
+        if (!row) return;
         document.getElementById('trx-cancel-info').textContent = `${row.jenis} ${row.jumlah} ${row.satuan} ${row.barang}`;
+        document.getElementById('form-koreksi-trx').action = `/admin/transaksi/${row.id}`;
         InventoryUI.openModal('modal-koreksi-trx');
     };
 
-    window.confirmCancelTrx = function () {
-        if (targetId !== null) {
-            const row = logs.find(l => l.id === targetId);
-            logs = logs.filter(l => l.id !== targetId);
-            InventoryUI.showToast(`Transaksi dibatalkan. Stok "${row.barang}" dikembalikan (${row.jenis === 'Keluar' ? '+' : '-'}${row.jumlah} ${row.satuan}).`, 'success');
-            filterTransaksi();
+    window.confirmCancelTrx = function (e) {
+        if (window.__PREVIEW_MODE__) {
+            e.preventDefault();
+            if (targetId !== null) {
+                const row = logs.find(l => l.id === targetId);
+                logs = logs.filter(l => l.id !== targetId);
+                InventoryUI.showToast(`Transaksi dibatalkan. Stok "${row.barang}" dikembalikan.`, 'success');
+                filterTransaksi();
+            }
+            targetId = null;
+            InventoryUI.closeModal('modal-koreksi-trx');
         }
-        targetId = null;
-        InventoryUI.closeModal('modal-koreksi-trx');
     };
 
     window.exportTransaksiCsv = function () {
+        if (!window.__PREVIEW_MODE__) {
+            const params = new URLSearchParams();
+            const from = document.getElementById('trx-date-from').value;
+            const to = document.getElementById('trx-date-to').value;
+            const jenis = document.getElementById('trx-jenis').value;
+            const q = (document.getElementById('trx-search').value || '').trim();
+            if (from) params.set('from', from);
+            if (to) params.set('to', to);
+            if (jenis) params.set('jenis', jenis.toLowerCase());
+            if (q) params.set('q', q);
+
+            const qs = params.toString();
+            window.location.href = '/admin/transaksi/export-csv' + (qs ? '?' + qs : '');
+            return;
+        }
+
         const list = getFilteredLogs();
         const header = ['Tanggal', 'Jam', 'Kode', 'Nama Barang', 'Jenis', 'Jumlah', 'Satuan', 'Staf', 'Catatan'];
         const csvRows = [header.join(',')].concat(

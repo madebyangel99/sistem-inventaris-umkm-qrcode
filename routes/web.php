@@ -1,42 +1,78 @@
 <?php
 
+use App\Http\Controllers\Admin\BarangController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\TransaksiController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\StafDashboardController;
+use App\Http\Controllers\StokController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes - Sistem Inventaris & Peringatan Stok Minimum (UMKM)
+| Web Routes - Sistem Inventaris & Peringatan Stok Minimum (StokKita UMKM)
 |--------------------------------------------------------------------------
-| Kerangka rute frontend siap integrasi dengan Controller & Middleware Auth.
-| Middleware yang disarankan untuk Backend:
-| - guest: halaman login
-| - auth: seluruh halaman internal
-| - role:staf,admin -> area operasional staf
-| - role:admin -> area khusus Admin/Pemilik (selain itu kembalikan 403)
+| Otorisasi Server-Side berbasis Peran:
+| - guest            : Halaman Login (tanpa registrasi publik)
+| - auth             : Seluruh halaman internal aplikasi
+| - role:staf,admin  : Area operasional staf gudang & kasir
+| - role:admin       : Area khusus Admin / Pemilik UMKM (selain itu 403)
 */
 
-Route::get('/', fn () => redirect()->route('login'));
+Route::get('/', function () {
+    if (Auth::check()) {
+        return redirect()->route(Auth::user()->isAdmin() ? 'admin.dashboard' : 'staf.dashboard');
+    }
 
-// Aktor Publik / Belum Login
-Route::get('/login', fn () => view('auth.login'))->name('login');
-Route::post('/login', fn () => redirect()->route('staf.dashboard'))->name('login.attempt');
-Route::post('/logout', fn () => redirect()->route('login'))->name('logout');
-
-// Halaman Error Otorisasi
-Route::get('/403', fn () => response()->view('errors.403', [], 403))->name('errors.403');
-
-// Area Staf Gudang / Kasir (dan dapat diakses juga oleh Admin)
-Route::prefix('staf')->name('staf.')->group(function () {
-    Route::get('/dashboard', fn () => view('staf.dashboard'))->name('dashboard');
+    return redirect()->route('login');
 });
 
-Route::get('/catat-stok', fn () => view('stok.catat'))->name('stok.catat');
-Route::get('/daftar-stok', fn () => view('stok.daftar'))->name('stok.daftar');
+// Aktor Publik / Belum Login
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+});
 
-// Area Khusus Admin / Pemilik UMKM (Wajib dilindungi middleware role:admin -> 403 Forbidden)
-Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', fn () => view('admin.dashboard'))->name('dashboard');
-    Route::get('/restock', fn () => view('admin.restock'))->name('restock');
-    Route::get('/barang', fn () => view('admin.barang'))->name('barang');
-    Route::get('/transaksi', fn () => view('admin.transaksi'))->name('transaksi');
-    Route::get('/users', fn () => view('admin.users'))->name('users');
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+// Halaman Error Otorisasi 403
+Route::get('/403', fn () => response()->view('errors.403', [], 403))->name('errors.403');
+
+// Area Operasional Staf Gudang / Kasir (dapat diakses Staf maupun Admin)
+Route::middleware(['auth', 'role:staf,admin'])->group(function () {
+    Route::prefix('staf')->name('staf.')->group(function () {
+        Route::get('/dashboard', [StafDashboardController::class, 'index'])->name('dashboard');
+    });
+
+    Route::get('/catat-stok', [StokController::class, 'create'])->name('stok.catat');
+    Route::post('/catat-stok', [StokController::class, 'store'])->name('stok.store');
+    Route::get('/daftar-stok', [StokController::class, 'index'])->name('stok.daftar');
+});
+
+// Area Khusus Admin / Pemilik UMKM (Dilindungi middleware role:admin -> 403 Forbidden bagi Staf)
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/restock', [AdminDashboardController::class, 'restock'])->name('restock');
+
+    // CRUD Entitas 1: Data Master Barang (+ Label QR)
+    Route::get('/barang', [BarangController::class, 'index'])->name('barang');
+    Route::post('/barang', [BarangController::class, 'store'])->name('barang.store');
+    Route::put('/barang/{barang}', [BarangController::class, 'update'])->name('barang.update');
+    Route::delete('/barang/{barang}', [BarangController::class, 'destroy'])->name('barang.destroy');
+
+    // CRUD & Audit Entitas 2: Riwayat Transaksi Stok (+ Rollback Koreksi & CSV)
+    Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi');
+    Route::get('/transaksi/export-csv', [TransaksiController::class, 'exportCsv'])->name('transaksi.export');
+    Route::patch('/transaksi/{transaksi}', [TransaksiController::class, 'update'])->name('transaksi.update');
+    Route::delete('/transaksi/{transaksi}', [TransaksiController::class, 'destroy'])->name('transaksi.destroy');
+
+    // Manajemen Entitas 3: Akun Staf & Admin
+    Route::get('/users', [UserController::class, 'index'])->name('users');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::patch('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
 });

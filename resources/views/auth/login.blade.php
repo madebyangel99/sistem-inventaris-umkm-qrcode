@@ -88,10 +88,10 @@
             </button>
         </form>
 
-        {{-- Simulasi Demo Peran untuk Preview Frontend --}}
+        {{-- Akses Cepat Akun Demo (Seeder Database) --}}
         <div style="margin-top:1.35rem;padding-top:1rem;border-top:1px dashed var(--border-subtle);">
             <p class="text-xs text-muted" style="margin:0 0 0.6rem;">
-                <strong>Akses Cepat Preview UI:</strong> (Akun staf dibuatkan oleh Admin, tidak ada pendaftaran publik)
+                <strong>Akses Cepat Akun Demo:</strong> (Akun staf dibuatkan oleh Admin, tanpa registrasi publik)
             </p>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" class="btn btn-outline btn-sm" onclick="demoFill('staf@umkm.id', 'staf123', '/staf/dashboard')">
@@ -167,7 +167,6 @@
             return;
         }
 
-        // Redirect simulasi frontend berdasarkan peran demo
         if (window.__PREVIEW_MODE__) {
             e.preventDefault();
             const lower = idVal.toLowerCase();
@@ -188,6 +187,10 @@
         passwordInput.value = pass;
         if (window.__PREVIEW_MODE__) {
             window.location.href = targetUrl;
+        } else if (form.requestSubmit) {
+            form.requestSubmit();
+        } else {
+            form.submit();
         }
     };
 })();

@@ -10,11 +10,13 @@
 </head>
 <body>
 @php
-    $activeRole = $userRole ?? (request()->is('staf/*') ? 'staf' : request('role', 'admin'));
+    $currentUser = $authUser ?? auth()->user();
+    $activeRole = $currentUser?->role ?? ($userRole ?? (request()->is('staf/*') ? 'staf' : request('role', 'admin')));
     $isAdmin = $activeRole === 'admin';
-    $restockCount = $restockAlertCount ?? 4;
-    $userName = $isAdmin ? 'Budi Santoso (Pemilik)' : 'Rina Sari (Staf Gudang)';
-    $userInitial = $isAdmin ? 'BS' : 'RS';
+    $restockCount = $restockAlertCount ?? 0;
+    $roleSuffix = $isAdmin ? 'Pemilik' : 'Staf Gudang';
+    $userName = $currentUser ? ($currentUser->name . ' (' . $roleSuffix . ')') : ($isAdmin ? 'Budi Santoso (Pemilik)' : 'Rina Sari (Staf Gudang)');
+    $userInitial = $currentUser ? $currentUser->initials() : ($isAdmin ? 'BS' : 'RS');
 @endphp
 
 <div class="app-shell">
@@ -47,13 +49,13 @@
                         <span>Dashboard Staf</span>
                     </span>
                 </a>
-                <a href="/catat-stok?role=staf" class="nav-link highlight-scan {{ request()->is('catat-stok') ? 'active' : '' }}">
+                <a href="/catat-stok" class="nav-link highlight-scan {{ request()->is('catat-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
                         <span>Catat Stok (Scan QR)</span>
                     </span>
                 </a>
-                <a href="/daftar-stok?role=staf" class="nav-link {{ request()->is('daftar-stok') ? 'active' : '' }}">
+                <a href="/daftar-stok" class="nav-link {{ request()->is('daftar-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                         <span>Lihat Daftar Stok</span>
@@ -67,10 +69,16 @@
                         <span>Dashboard &amp; Peringatan</span>
                     </span>
                 </a>
-                <a href="/catat-stok?role=admin" class="nav-link {{ request()->is('catat-stok') ? 'active' : '' }}">
+                <a href="/catat-stok" class="nav-link {{ request()->is('catat-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
                         <span>Catat Stok (Scan QR)</span>
+                    </span>
+                </a>
+                <a href="/daftar-stok" class="nav-link {{ request()->is('daftar-stok') ? 'active' : '' }}">
+                    <span class="nav-link-left">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        <span>Lihat Daftar Stok</span>
                     </span>
                 </a>
                 <a href="/admin/restock" class="nav-link {{ request()->is('admin/restock') ? 'active' : '' }}">
@@ -110,14 +118,14 @@
                 </div>
             </div>
 
-            <form action="/logout" method="POST" style="margin:0;">
+            <form action="/logout" method="POST" style="margin:0;" onsubmit="if(window.__PREVIEW_MODE__){event.preventDefault();window.location.href='/login';}">
                 @csrf
-                <a href="/login" class="nav-link" style="color:#FCA5A5;background:rgba(220,38,38,0.12);">
+                <button type="submit" class="nav-link" style="width:100%;border:none;cursor:pointer;text-align:left;color:#FCA5A5;background:rgba(220,38,38,0.12);">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                         <span>Keluar (Logout)</span>
                     </span>
-                </a>
+                </button>
             </form>
         </div>
     </aside>
@@ -149,6 +157,26 @@
 <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
 <script src="/js/app.js"></script>
+@if(session('success') || session('warning') || session('error') || (isset($errors) && $errors->any()))
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    @if(session('success'))
+        InventoryUI.showToast(@json(session('success')), 'success');
+    @endif
+    @if(session('warning'))
+        setTimeout(function () {
+            InventoryUI.showToast(@json(session('warning')), 'warn');
+        }, 280);
+    @endif
+    @if(session('error'))
+        InventoryUI.showToast(@json(session('error')), 'danger');
+    @endif
+    @if(isset($errors) && $errors->any())
+        InventoryUI.showToast(@json($errors->first()), 'danger');
+    @endif
+});
+</script>
+@endif
 @stack('scripts')
 </body>
 </html>

@@ -13,11 +13,18 @@
     <span class="badge badge-habis mb-2">403 Forbidden</span>
     <h1 style="margin:0.4rem 0 0.5rem;font-size:1.35rem;font-weight:800;color:var(--primary);">Akses Halaman Ditolak</h1>
     <p class="text-muted text-sm" style="margin:0 0 1.5rem;">
-        Maaf, halaman ini hanya dapat diakses oleh <strong>Admin / Pemilik UMKM</strong>. Akun Staf Gudang / Kasir dibatasi untuk operasional catat stok dan lihat daftar barang.
+        Maaf, halaman ini hanya dapat diakses oleh <strong>Admin / Pemilik UMKM</strong>. Akun Staf Gudang / Kasir dibatasi di sisi server (<code>EnsureUserRole</code>) untuk operasional catat stok dan lihat daftar barang.
     </p>
     <div class="flex justify-center gap-2 flex-wrap">
         <a href="/staf/dashboard" class="btn btn-accent">Kembali ke Dashboard Staf</a>
-        <a href="/login" class="btn btn-outline">Ganti Akun</a>
+        @auth
+            <form action="/logout" method="POST" style="margin:0;display:inline;">
+                @csrf
+                <button type="submit" class="btn btn-outline">Ganti Akun (Logout)</button>
+            </form>
+        @else
+            <a href="/login" class="btn btn-outline">Ganti Akun</a>
+        @endauth
     </div>
 </div>
 @endsection

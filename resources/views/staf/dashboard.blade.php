@@ -5,15 +5,15 @@
 @section('page_subtitle', 'Ringkasan kerja hari ini • Fokus cepat & anti-salah input')
 
 @section('topbar_actions')
-    <a href="/403" class="btn btn-outline btn-sm" title="Simulasi guard 403 jika Staf mengakses halaman Admin">
-        Uji Akses Terbatas (403)
+    <a href="/admin/dashboard" class="btn btn-outline btn-sm" title="Uji otorisasi server-side EnsureUserRole (menghasilkan 403 bagi akun Staf)">
+        Uji Akses Admin (Guard 403)
     </a>
 @endsection
 
 @section('content')
 {{-- 2 Tombol Aksi Besar (Quick Action) --}}
 <div class="grid grid-cols-2 gap-4 mb-4">
-    <a href="/catat-stok?mode=keluar&role=staf" class="quick-action-btn keluar">
+    <a href="/catat-stok?mode=keluar" class="quick-action-btn keluar">
         <div>
             <span style="display:inline-block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;opacity:0.9;margin-bottom:0.25rem;">Mode Kasir / Scan</span>
             <div style="font-size:1.2rem;font-weight:800;line-height:1.25;">Catat Barang Keluar (-)</div>
@@ -24,7 +24,7 @@
         </div>
     </a>
 
-    <a href="/catat-stok?mode=masuk&role=staf" class="quick-action-btn masuk">
+    <a href="/catat-stok?mode=masuk" class="quick-action-btn masuk">
         <div>
             <span style="display:inline-block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94A3B8;margin-bottom:0.25rem;">Restock Gudang</span>
             <div style="font-size:1.2rem;font-weight:800;line-height:1.25;">Catat Barang Masuk (+)</div>
@@ -37,16 +37,23 @@
 </div>
 
 {{-- Kartu Ringkasan Hari Ini --}}
+@php
+    $keluarCnt = $keluarCountToday ?? 18;
+    $keluarUnit = $keluarUnitsToday ?? 64;
+    $masukCnt = $masukCountToday ?? 5;
+    $masukUnit = $masukUnitsToday ?? 120;
+    $lowCnt = $lowStockCount ?? 4;
+@endphp
 <div class="grid grid-cols-3 gap-4 mb-4">
-    <x-stat-card label="Transaksi Keluar Hari Ini" value="18" meta="Total 64 unit keluar" tone="accent">
+    <x-stat-card label="Transaksi Keluar Hari Ini" :value="(string) $keluarCnt" :meta="'Total ' . $keluarUnit . ' unit keluar'" tone="accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 11 12 6 7 11"/><line x1="12" y1="18" x2="12" y2="6"/></svg>
     </x-stat-card>
 
-    <x-stat-card label="Transaksi Masuk Hari Ini" value="5" meta="Total 120 unit restock" tone="primary">
+    <x-stat-card label="Transaksi Masuk Hari Ini" :value="(string) $masukCnt" :meta="'Total ' . $masukUnit . ' unit restock'" tone="primary">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 13 12 18 17 13"/><line x1="12" y1="6" x2="12" y2="18"/></svg>
     </x-stat-card>
 
-    <x-stat-card label="Barang Status Menipis / Habis" value="4" meta="Segera laporkan ke Admin" tone="warn" href="/daftar-stok?role=staf">
+    <x-stat-card label="Barang Status Menipis / Habis" :value="(string) $lowCnt" meta="Segera laporkan ke Admin" tone="warn" href="/daftar-stok">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     </x-stat-card>
 </div>
@@ -56,9 +63,9 @@
     <div class="card-header">
         <div>
             <h2 class="card-title">Daftar Transaksi Terakhir Saya</h2>
-            <p class="text-xs text-muted" style="margin:0.15rem 0 0;">5 aktivitas input terbaru oleh akun Staf Anda hari ini</p>
+            <p class="text-xs text-muted" style="margin:0.15rem 0 0;">5 aktivitas input terbaru oleh akun Anda</p>
         </div>
-        <a href="/daftar-stok?role=staf" class="btn btn-outline btn-sm">Lihat Semua Stok</a>
+        <a href="/daftar-stok" class="btn btn-outline btn-sm">Lihat Semua Stok</a>
     </div>
     <div class="table-wrap">
         <table class="table">
@@ -74,15 +81,9 @@
             </thead>
             <tbody>
                 @php
-                    $recent = $stafRecentTransactions ?? [
-                        ['waktu' => '16:45', 'kode' => 'BRG-001', 'nama' => 'Kopi Arabika 250g', 'jenis' => 'Keluar', 'jumlah' => 4, 'satuan' => 'pcs', 'catatan' => 'Penjualan tunai'],
-                        ['waktu' => '15:20', 'kode' => 'BRG-004', 'nama' => 'Gula Aren Cair 1L', 'jenis' => 'Keluar', 'jumlah' => 2, 'satuan' => 'botol', 'catatan' => 'Pemakaian bar minuman'],
-                        ['waktu' => '13:10', 'kode' => 'BRG-002', 'nama' => 'Susu UHT Full Cream 1L', 'jenis' => 'Masuk', 'jumlah' => 24, 'satuan' => 'dus', 'catatan' => 'Kulakan Supplier Jaya'],
-                        ['waktu' => '11:05', 'kode' => 'BRG-006', 'nama' => 'Cup Plastik 16oz (50pcs)', 'jenis' => 'Keluar', 'jumlah' => 3, 'satuan' => 'pack', 'catatan' => 'Penjualan takeaway'],
-                        ['waktu' => '09:30', 'kode' => 'BRG-003', 'nama' => 'Teh Matcha Bubuk 500g', 'jenis' => 'Keluar', 'jumlah' => 1, 'satuan' => 'pcs', 'catatan' => 'Kemasan penyok/rusak'],
-                    ];
+                    $recent = $stafRecentTransactions ?? [];
                 @endphp
-                @foreach($recent as $row)
+                @forelse($recent as $row)
                 <tr>
                     <td class="num text-muted">{{ $row['waktu'] }}</td>
                     <td class="font-mono text-xs">{{ $row['kode'] }}</td>
@@ -97,7 +98,13 @@
                     <td class="num font-bold">{{ $row['jumlah'] }} {{ $row['satuan'] }}</td>
                     <td class="text-muted">{{ $row['catatan'] }}</td>
                 </tr>
-                @endforeach
+                @empty
+                <tr>
+                    <td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">
+                        Belum ada transaksi yang dicatat oleh akun Anda.
+                    </td>
+                </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
