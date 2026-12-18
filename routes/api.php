@@ -15,5 +15,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+    $user = $request->user();
+
+    if (! $user || ! $user->is_active) {
+        return response()->json([
+            'message' => 'Akun tidak aktif atau sesi tidak valid.',
+        ], 403);
+    }
+
+    return $user;
 });

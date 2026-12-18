@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Kelola Data Barang — StokKita UMKM')
-@section('page_title', 'Kelola Data Barang (+ QR Code)')
-@section('page_subtitle', 'CRUD Master Barang, pengaturan batas minimum, serta cetak label QR unik')
+@section('title', 'Kelola Data Barang')
+@section('page_title', 'Kelola Data Barang')
+@section('page_subtitle', 'Kelola daftar barang, batas stok minimum, dan label QR.')
 
 @php
     $kategoriOptions = $categories ?? ['Bahan Minuman', 'Susu & Dairy', 'Pemanis', 'Kemasan'];
@@ -11,7 +11,7 @@
 @section('topbar_actions')
     <button type="button" class="btn btn-accent" onclick="openAddBarangModal()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        + Tambah Barang
+        Tambah Barang
     </button>
 @endsection
 
@@ -69,7 +69,7 @@
 
         <div class="grid grid-cols-2 gap-3">
             <div class="form-group">
-                <label for="brg-kode" class="form-label">Kode Barang (Unik / QR)</label>
+                <label for="brg-kode" class="form-label">Kode Barang</label>
                 <input id="brg-kode" name="kode" type="text" class="form-control font-mono" placeholder="BRG-009" required>
             </div>
             <div class="form-group">
@@ -110,11 +110,11 @@
 
         <div class="grid grid-cols-2 gap-3">
             <div class="form-group" style="margin-bottom:0;">
-                <label for="brg-ideal" class="form-label">Target Stok Ideal (Restock)</label>
+                <label for="brg-ideal" class="form-label">Target Stok Ideal</label>
                 <input id="brg-ideal" name="stok_ideal" type="number" min="1" class="form-control num" value="15">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-                <label for="brg-harga" class="form-label">Harga Beli / Satuan (Opsional)</label>
+                <label for="brg-harga" class="form-label">Harga Beli (Opsional)</label>
                 <input id="brg-harga" name="harga_beli" type="number" min="0" class="form-control num" placeholder="Contoh: 45000">
             </div>
         </div>
@@ -134,8 +134,8 @@
     </div>
     <x-slot:footer>
         <button type="button" class="btn btn-outline" onclick="InventoryUI.closeModal('modal-qr-view')">Tutup</button>
-        <button type="button" class="btn btn-primary" onclick="downloadQrSvg()">Unduh QR</button>
-        <button type="button" class="btn btn-accent" onclick="window.print()">Cetak Label</button>
+        <a id="qr-download-link" href="#" class="btn btn-primary" download>Unduh QR</a>
+        <a id="qr-print-link" href="#" target="_blank" rel="noopener" class="btn btn-accent">Cetak Label</a>
     </x-slot:footer>
 </x-modal>
 
@@ -159,7 +159,6 @@
     let barangData = @json($barangPayload ?? []);
 
     let deleteTargetIndex = -1;
-    let activeQrCode = '';
 
     function getStatus(item) {
         if (item.stok <= 0) return { key: 'habis', cls: 'badge-habis', label: 'Habis' };
@@ -286,24 +285,23 @@
 
     window.openQrModal = function (idx) {
         const it = barangData[idx];
-        activeQrCode = it.kode;
+        const qrUrl = `/admin/barang/${it.id}/qr`;
+        const labelUrl = `/admin/barang/${it.id}/label`;
+
         document.getElementById('qr-kode-label').textContent = it.kode;
         document.getElementById('qr-nama-label').textContent = it.nama;
-        InventoryUI.renderQrPreview(document.getElementById('qr-preview-box'), it.kode);
+        document.getElementById('qr-preview-box').innerHTML = `
+            <img
+                src="${qrUrl}"
+                alt="QR Code ${InventoryUI.escapeHtml(it.kode)}"
+                width="220"
+                height="220"
+                style="display:block;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:6px;"
+            >
+        `;
+        document.getElementById('qr-download-link').href = `${qrUrl}?download=1`;
+        document.getElementById('qr-print-link').href = labelUrl;
         InventoryUI.openModal('modal-qr-view');
-    };
-
-    window.downloadQrSvg = function () {
-        const svg = document.querySelector('#qr-preview-box svg');
-        if (!svg) return;
-        const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `QR-${activeQrCode}.svg`;
-        a.click();
-        URL.revokeObjectURL(url);
-        InventoryUI.showToast(`Label QR ${activeQrCode} diunduh.`, 'success');
     };
 
     window.askDeleteBarang = function (idx) {

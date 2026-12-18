@@ -138,3 +138,35 @@ erDiagram
 | `GET/POST/PUT/DELETE /admin/barang` (CRUD + QR) | Redirect `/login` | **403 Forbidden** | Izinkan |
 | `GET/PATCH/DELETE /admin/transaksi` (+ Rollback & CSV) | Redirect `/login` | **403 Forbidden** | Izinkan |
 | `GET/POST/PATCH /admin/users` (Kelola Akun Staf) | Redirect `/login` | **403 Forbidden** | Izinkan |
+
+---
+
+## 6. Pembaruan Implementasi Anggota 3 (QA & Pengembangan)
+
+> Bagian ini merupakan **tambahan** setelah implementasi QA/pengembangan Anggota 3 pada branch `anggota-3-qa`. Isi dokumen asli di atas tidak dihapus; bila terdapat perbedaan, pembaruan berikut yang berlaku.
+
+### 6.1 QR Code Asli & Halaman Detail Barang
+
+- QR Code tidak lagi berupa pseudo-QR/hash JavaScript, melainkan SVG QR standar yang dibuat lokal oleh `App\Services\QrCodeService` dengan library `bacon/bacon-qr-code:^3.1` (`BaconQrCode\Writer` + `SvgImageBackEnd`), tanpa layanan QR online.
+- Payload QR adalah URL absolut `route('barang.show', ['barang' => $barang->id])`, yaitu `/barang/{id}`. Karena memakai ID barang, payload unik dan stabil per barang meskipun nama/kode berubah.
+- Halaman detail `/barang/{barang}` (`BarangDetailController@show`) dilindungi middleware `auth` dan `role:staf,admin`; guest diarahkan ke login lalu dikembalikan ke halaman detail melalui intended URL.
+- Endpoint QR Admin: `GET /admin/barang/{barang}/qr` (`admin.barang.qr`) mengembalikan SVG dengan header attachment/inline; halaman cetak label mandiri: `GET /admin/barang/{barang}/label` (`admin.barang.label`) berisi hanya label QR dan disembunyikan tombolnya saat print.
+- Scanner di `/catat-stok` mem-parse payload URL `/barang/{id}` (atau query `?kode=`) dan mencocokkannya ke data barang lokal; input kode manual tetap didukung.
+
+### 6.2 Pembaruan Aturan Bisnis Transaksi & Integritas
+
+- `stock_transactions.jenis` mendukung `masuk`, `keluar`, dan `penyesuaian`; transaksi `penyesuaian` dipakai untuk mencatat perubahan stok melalui edit data master barang.
+- Edit stok melalui form master barang memanggil `StockService::adjustStock()` di dalam transaksi database dan menghasilkan transaksi `penyesuaian`; jika nilai stok sama tidak dibuat transaksi.
+- `StockService::rollbackTransaction()` hanya mengizinkan rollback transaksi `masuk`/`keluar` yang **terbaru** untuk barang tersebut dan konsisten (`stok barang saat ini === stok_sesudah`). Transaksi `penyesuaian` tidak dapat di-rollback langsung.
+- Admin tidak dapat menghapus barang yang masih berstok > 0 atau memiliki riwayat transaksi stok; barang kosong tanpa riwayat tetap dapat dihapus.
+- Autentikasi: rate limit login (5 gagal/60 detik per identitas+IP), validasi email/username case-insensitive, reload user dari database pada middleware `EnsureUserRole` (guard `web`), penghentian sesi saat akun nonaktif atau password direset, penolakan token API akun nonaktif, validasi tanggal transaksi, dan sanitasi CSV formula injection.
+
+### 6.3 Referensi Pengujian
+
+Bukti pengujian, bug report, skenario UAT, dan daftar perubahan file tersedia pada:
+
+- [`docs/QA_TEST_PLAN.md`](QA_TEST_PLAN.md)
+- [`docs/HASIL_PENGUJIAN.md`](HASIL_PENGUJIAN.md)
+- [`docs/BUG_REPORT.md`](BUG_REPORT.md)
+- [`docs/UJI_PENGGUNA.md`](UJI_PENGGUNA.md) (UAT belum dilaksanakan; tabel penguji kosong)
+- [`docs/KONTRIBUSI_ANGGOTA3.md`](KONTRIBUSI_ANGGOTA3.md)

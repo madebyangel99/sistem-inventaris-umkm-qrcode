@@ -168,12 +168,37 @@ class InventoryBackendTest extends TestCase
             'stok' => 15,
         ]);
 
+        // Edit stok langsung kini tercatat sebagai transaksi penyesuaian
+        $this->assertDatabaseHas('stock_transactions', [
+            'barang_id' => $barang->id,
+            'jenis' => 'penyesuaian',
+            'jumlah' => 3,
+            'stok_sebelum' => 12,
+            'stok_sesudah' => 15,
+        ]);
+
+        // Barang dengan riwayat/stok tidak boleh dihapus; buat barang kosong tanpa riwayat
+        // sebagai target sah untuk memverifikasi endpoint hapus tetap berfungsi.
+        $this->actingAs($admin)->post('/admin/barang', [
+            'kode' => 'BRG-901',
+            'nama' => 'Barang Kosong Untuk Dihapus',
+            'kategori' => 'Pemanis',
+            'satuan' => 'pcs',
+            'stok' => 0,
+            'stok_minimum' => 1,
+            'stok_ideal' => 5,
+        ])->assertRedirect('/admin/barang');
+
+        $barangKosong = Barang::where('kode', 'BRG-901')->firstOrFail();
+
         // Delete
         $this->actingAs($admin)
-            ->delete("/admin/barang/{$barang->id}")
-            ->assertRedirect('/admin/barang');
+            ->delete("/admin/barang/{$barangKosong->id}")
+            ->assertRedirect('/admin/barang')
+            ->assertSessionHas('success');
 
-        $this->assertDatabaseMissing('barangs', ['id' => $barang->id]);
+        $this->assertDatabaseMissing('barangs', ['id' => $barangKosong->id]);
+        $this->assertDatabaseHas('barangs', ['id' => $barang->id, 'stok' => 15]);
     }
 
     /**

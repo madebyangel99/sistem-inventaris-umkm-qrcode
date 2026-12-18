@@ -868,8 +868,11 @@ button, input, select, textarea {
 
 /* Print styling for Restock & QR Label */
 @media print {
-  .sidebar, .topbar, .no-print, .toast-container {
+  .sidebar, .topbar, .no-print, .toast-container, .modal-backdrop, .sidebar-backdrop {
     display: none !important;
+  }
+  body {
+    background: #FFFFFF;
   }
   .page-content {
     padding: 0;

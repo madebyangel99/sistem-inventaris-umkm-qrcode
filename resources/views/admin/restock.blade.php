@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Restock Otomatis — StokKita UMKM')
-@section('page_title', 'Daftar Belanja Ulang (Rekomendasi Restock)')
-@section('page_subtitle', 'Terisi otomatis dari barang berstatus Menipis atau Habis • Siap kirim ke supplier')
+@section('title', 'Rekomendasi Restock')
+@section('page_title', 'Rekomendasi Restock')
+@section('page_subtitle', 'Daftar barang yang perlu segera dibeli kembali.')
 
 @php
     $restockItems = $restockList ?? [];
@@ -23,15 +23,15 @@
 <div class="alert alert-warn mb-4 no-print">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     <div>
-        <strong>Rekomendasi Restock Otomatis:</strong> Sistem menghitung jumlah beli ideal menggunakan rumus <code>target_stok_ideal - stok_saat_ini</code> serta estimasi hari habis berdasarkan rata-rata pemakaian harian 7 hari terakhir (<code>StockService::estimateDaysUntilEmpty</code>).
+        Jumlah pembelian disarankan berdasarkan stok saat ini dan rata-rata pemakaian harian.
     </div>
 </div>
 
 <div class="card">
     <div class="card-header">
         <div>
-            <h2 class="card-title">Daftar Barang Perlu Belanja Ulang</h2>
-            <p class="text-xs text-muted" style="margin:0.15rem 0 0;">Total {{ count($restockItems) }} item perlu segera dipesan ke supplier</p>
+            <h2 class="card-title">Daftar Barang Perlu Restock</h2>
+            <p class="text-xs text-muted" style="margin:0.15rem 0 0;">{{ count($restockItems) }} barang perlu segera dibeli kembali.</p>
         </div>
         <span class="badge {{ count($restockItems) > 0 ? 'badge-habis' : 'badge-aman' }}">
             {{ count($restockItems) > 0 ? 'Prioritas Restock' : 'Stok Aman' }}

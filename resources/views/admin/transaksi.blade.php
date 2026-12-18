@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Riwayat Transaksi Stok — StokKita UMKM')
+@section('title', 'Riwayat Transaksi')
 @section('page_title', 'Riwayat Transaksi Stok')
-@section('page_subtitle', 'Log pergerakan barang masuk & keluar dari seluruh staf dengan fitur koreksi Admin')
+@section('page_subtitle', 'Catatan keluar masuk barang dan penyesuaian stok.')
 
 @section('topbar_actions')
     <button type="button" class="btn btn-outline btn-sm" onclick="exportTransaksiCsv()">
@@ -18,7 +18,7 @@
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
         <div>
-            <strong>Koreksi Transaksi Ditolak:</strong> {{ $errors->first() }}
+            <strong>Gagal membatalkan transaksi:</strong> {{ $errors->first() }}
         </div>
     </div>
 @endif
@@ -40,6 +40,7 @@
                     <option value="">Semua Jenis</option>
                     <option value="Masuk">Masuk (+)</option>
                     <option value="Keluar">Keluar (-)</option>
+                    <option value="Penyesuaian">Penyesuaian (+/-)</option>
                 </select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
@@ -52,8 +53,8 @@
 
 <div class="card">
     <div class="card-header">
-        <h2 class="card-title">Log Pergerakan Stok</h2>
-        <span class="text-xs text-muted">Koreksi / hapus transaksi otomatis mengembalikan stok barang (<code>StockService::rollbackTransaction</code>)</span>
+        <h2 class="card-title">Daftar Transaksi</h2>
+        <span class="text-xs text-muted">Perubahan transaksi akan otomatis menyesuaikan stok barang.</span>
     </div>
     <div class="table-wrap">
         <table class="table" id="transaksi-table">
@@ -65,7 +66,7 @@
                     <th>Jumlah</th>
                     <th>Oleh Staf</th>
                     <th>Catatan</th>
-                    <th>Aksi Admin</th>
+                    <th>Aksi</th>
                 </tr>
             </thead>
             <tbody id="transaksi-tbody"></tbody>
@@ -89,17 +90,18 @@
     </x-slot:footer>
 </x-modal>
 
-{{-- Modal Batalkan / Rollback Transaksi --}}
-<x-modal id="modal-koreksi-trx" title="Koreksi / Batalkan Transaksi" size="sm">
+{{-- Modal Batalkan Transaksi --}}
+<x-modal id="modal-koreksi-trx" title="Batalkan Transaksi" size="sm">
     <p style="margin:0;">
-        Batalkan transaksi <strong id="trx-cancel-info"></strong>? Stok barang akan <strong>otomatis dikembalikan</strong> seperti semula oleh sistem.
+        Batalkan transaksi <strong id="trx-cancel-info"></strong>? Stok barang akan otomatis disesuaikan kembali.
+        Hanya transaksi terbaru yang dapat dibatalkan; transaksi penyesuaian tidak dapat dihapus langsung.
     </p>
     <x-slot:footer>
         <button type="button" class="btn btn-outline" onclick="InventoryUI.closeModal('modal-koreksi-trx')">Batal</button>
         <form id="form-koreksi-trx" action="/admin/transaksi/0" method="POST" style="margin:0;" onsubmit="confirmCancelTrx(event)">
             @csrf
             @method('DELETE')
-            <button type="submit" class="btn btn-danger">Ya, Batalkan &amp; Kembalikan Stok</button>
+            <button type="submit" class="btn btn-danger">Ya, Batalkan</button>
         </form>
     </x-slot:footer>
 </x-modal>
@@ -136,14 +138,14 @@
                     <div class="font-semibold">${InventoryUI.escapeHtml(l.barang)}</div>
                     <div class="font-mono text-xs text-muted">${InventoryUI.escapeHtml(l.kode)}</div>
                 </td>
-                <td><span class="badge ${l.jenis === 'Keluar' ? 'badge-habis' : 'badge-aman'}">${InventoryUI.escapeHtml(l.jenis)} (${l.jenis === 'Keluar' ? '-' : '+'})</span></td>
+                <td><span class="badge ${l.jenis === 'Keluar' ? 'badge-habis' : (l.jenis === 'Penyesuaian' ? 'badge-neutral' : 'badge-aman')}">${InventoryUI.escapeHtml(l.jenis)} (${l.jenis === 'Keluar' ? '-' : (l.jenis === 'Penyesuaian' ? '+/-' : '+')})</span></td>
                 <td class="num font-bold">${l.jumlah} ${InventoryUI.escapeHtml(l.satuan)}</td>
                 <td>${InventoryUI.escapeHtml(l.staf)}</td>
                 <td class="text-muted">${InventoryUI.escapeHtml(l.catatan)}</td>
                 <td>
                     <div class="flex gap-1">
                         <button type="button" class="btn btn-outline btn-sm" onclick="openEditTrxModal(${l.id})">Edit Catatan</button>
-                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="askCancelTrx(${l.id})">Koreksi / Hapus</button>
+                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="askCancelTrx(${l.id})">Batalkan</button>
                     </div>
                 </td>
             </tr>

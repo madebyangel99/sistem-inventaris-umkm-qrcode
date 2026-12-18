@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Stok Barang — StokKita UMKM')
+@section('title', 'Daftar Stok')
 @section('page_title', 'Daftar Stok Barang')
-@section('page_subtitle', 'Mode baca saja (Read-Only) — cek ketersediaan & status stok terkini')
+@section('page_subtitle', 'Lihat ketersediaan dan status stok barang.')
 
 @section('content')
 @php
@@ -33,7 +33,6 @@
                 <option value="habis">Habis</option>
             </select>
         </div>
-        <span class="badge badge-neutral">Read-Only (Tanpa Edit/Hapus)</span>
     </div>
 
     <div class="table-wrap">

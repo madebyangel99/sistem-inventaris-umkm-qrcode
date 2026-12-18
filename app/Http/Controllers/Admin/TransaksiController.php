@@ -8,6 +8,7 @@ use App\Services\StockService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -100,17 +101,17 @@ class TransaksiController extends Controller
 
             foreach ($rows as $t) {
                 fputcsv($out, [
-                    $t->created_at?->format('Y-m-d') ?? '',
-                    $t->created_at?->format('H:i') ?? '',
-                    $t->barang?->kode ?? '-',
-                    $t->barang?->nama ?? 'Barang Terhapus',
-                    $t->jenis_label,
-                    $t->jumlah,
-                    $t->barang?->satuan ?? 'pcs',
-                    $t->stok_sebelum,
-                    $t->stok_sesudah,
-                    $t->user?->name ?? '-',
-                    $t->catatan ?? '',
+                    $this->csvSafe($t->created_at?->format('Y-m-d') ?? ''),
+                    $this->csvSafe($t->created_at?->format('H:i') ?? ''),
+                    $this->csvSafe($t->barang?->kode ?? '-'),
+                    $this->csvSafe($t->barang?->nama ?? 'Barang Terhapus'),
+                    $this->csvSafe($t->jenis_label),
+                    (int) $t->jumlah,
+                    $this->csvSafe($t->barang?->satuan ?? 'pcs'),
+                    (int) $t->stok_sebelum,
+                    (int) $t->stok_sesudah,
+                    $this->csvSafe($t->user?->name ?? '-'),
+                    $this->csvSafe($t->catatan ?? ''),
                 ]);
             }
 
@@ -120,27 +121,72 @@ class TransaksiController extends Controller
         ]);
     }
 
+    /**
+     * Cegah CSV formula injection: sel teks yang diawali karakter pemicu formula
+     * diberi prefix apostrof agar dibaca sebagai teks oleh aplikasi spreadsheet.
+     */
+    private function csvSafe(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        $firstChar = $value[0];
+        $isTrigger = in_array($firstChar, ['=', '+', '-', '@', "\t", "\r"], true)
+            || preg_match('/^[\s\x00-\x08\x0B\x0C\x0E-\x1F]+[=+\-@]/u', $value) === 1;
+
+        return $isTrigger ? "'" . $value : $value;
+    }
+
     private function filteredQuery(Request $request): Builder
     {
+        $validator = Validator::make($request->query(), [
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'jenis' => ['nullable', 'string', 'max:20'],
+            'q' => ['nullable', 'string', 'max:150'],
+        ], [
+            'from.date_format' => 'Format tanggal "Dari Tanggal" harus YYYY-MM-DD.',
+            'to.date_format' => 'Format tanggal "Sampai Tanggal" harus YYYY-MM-DD.',
+            'q.max' => 'Kata kunci pencarian maksimal 150 karakter.',
+            'jenis.max' => 'Jenis transaksi tidak valid.',
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            $from = $request->query('from');
+            $to = $request->query('to');
+
+            if (is_string($from) && is_string($to) && $from !== '' && $to !== ''
+                && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) === 1
+                && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) === 1
+                && $from > $to) {
+                $validator->errors()->add('to', 'Tanggal "Sampai Tanggal" tidak boleh lebih awal dari "Dari Tanggal".');
+            }
+
+            $jenis = $request->query('jenis');
+            if ($jenis !== null && $jenis !== '' && ! in_array(strtolower(trim((string) $jenis)), ['masuk', 'keluar', 'penyesuaian'], true)) {
+                $validator->errors()->add('jenis', 'Jenis transaksi harus masuk, keluar, atau penyesuaian.');
+            }
+        });
+
+        $validated = $validator->validate();
+
         $query = StockTransaction::with(['barang', 'user']);
 
-        if ($request->filled('from')) {
-            $query->whereDate('created_at', '>=', (string) $request->query('from'));
+        if (! empty($validated['from'])) {
+            $query->whereDate('created_at', '>=', $validated['from']);
         }
 
-        if ($request->filled('to')) {
-            $query->whereDate('created_at', '<=', (string) $request->query('to'));
+        if (! empty($validated['to'])) {
+            $query->whereDate('created_at', '<=', $validated['to']);
         }
 
-        if ($request->filled('jenis')) {
-            $jenis = strtolower(trim((string) $request->query('jenis')));
-            if (in_array($jenis, ['masuk', 'keluar'], true)) {
-                $query->where('jenis', $jenis);
-            }
+        if (! empty($validated['jenis'])) {
+            $query->where('jenis', strtolower(trim($validated['jenis'])));
         }
 
-        if ($request->filled('q')) {
-            $needle = '%' . mb_strtolower(trim((string) $request->query('q'))) . '%';
+        if (! empty($validated['q'])) {
+            $needle = '%' . mb_strtolower(trim($validated['q'])) . '%';
             $query->where(function (Builder $sub) use ($needle) {
                 $sub->whereHas('barang', function (Builder $b) use ($needle) {
                     $b->whereRaw('LOWER(nama) LIKE ?', [$needle])

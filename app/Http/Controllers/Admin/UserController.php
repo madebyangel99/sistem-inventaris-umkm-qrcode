@@ -36,21 +36,47 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $email = mb_strtolower(trim((string) $request->input('email', '')));
+        $usernameInput = trim((string) $request->input('username', ''));
+
         $request->merge([
+            'name' => trim((string) $request->input('name', '')),
+            'email' => $email,
+            'username' => $usernameInput !== '' ? mb_strtolower($usernameInput) : null,
             'role' => strtolower(trim((string) $request->input('role', 'staf'))),
         ]);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'username' => ['nullable', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
+            'email' => [
+                'required',
+                'email',
+                'max:150',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (User::whereRaw('LOWER(email) = ?', [mb_strtolower(trim((string) $value))])->exists()) {
+                        $fail('Email tersebut sudah terdaftar.');
+                    }
+                },
+            ],
+            'username' => [
+                'nullable',
+                'string',
+                'max:50',
+                'alpha_dash',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value !== null && $value !== ''
+                        && User::whereRaw('LOWER(username) = ?', [mb_strtolower(trim((string) $value))])->exists()) {
+                        $fail('Username tersebut sudah digunakan.');
+                    }
+                },
+            ],
             'role' => ['required', 'string', 'in:admin,staf'],
             'password' => ['required', 'string', 'min:6', 'max:100'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email tersebut sudah terdaftar.',
+            'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, tanda hubung, atau garis bawah.',
             'username.unique' => 'Username tersebut sudah digunakan.',
             'password.min' => 'Kata sandi minimal 6 karakter.',
         ]);
@@ -119,7 +145,7 @@ class UserController extends Controller
         $candidate = strtolower($base);
         $counter = 1;
 
-        while (User::where('username', $candidate)->exists()) {
+        while (User::whereRaw('LOWER(username) = ?', [mb_strtolower($candidate)])->exists()) {
             $candidate = strtolower($base) . $counter;
             $counter++;
         }

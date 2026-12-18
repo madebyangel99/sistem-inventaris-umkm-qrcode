@@ -18,7 +18,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Akun Pengguna (2 Peran: Admin & Staf, termasuk 1 Staf Nonaktif untuk uji kasus batas)
-        $admin = User::updateOrCreate(
+        // Gunakan firstOrCreate agar seeder idempoten: password, status aktif, dan profil
+        // akun yang sudah diubah pengguna tidak ditimpa saat seeder dijalankan ulang.
+        $admin = User::firstOrCreate(
             ['email' => 'admin@umkm.id'],
             [
                 'name' => 'Budi Santoso',
@@ -29,7 +31,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $rina = User::updateOrCreate(
+        $rina = User::firstOrCreate(
             ['email' => 'staf@umkm.id'],
             [
                 'name' => 'Rina Sari',
@@ -40,7 +42,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $dedi = User::updateOrCreate(
+        $dedi = User::firstOrCreate(
             ['email' => 'dedi@umkm.id'],
             [
                 'name' => 'Dedi Pratama',
@@ -51,7 +53,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => 'siti@umkm.id'],
             [
                 'name' => 'Siti Aminah',
@@ -72,7 +74,7 @@ class DatabaseSeeder extends Seeder
 
         $categories = [];
         foreach ($categoriesData as $nama => $deskripsi) {
-            $categories[$nama] = Category::updateOrCreate(
+            $categories[$nama] = Category::firstOrCreate(
                 ['nama' => $nama],
                 ['deskripsi' => $deskripsi]
             );
@@ -163,19 +165,27 @@ class DatabaseSeeder extends Seeder
         ];
 
         $barangs = [];
+        $semuaBarangBaru = true;
         foreach ($barangsData as $item) {
             $kategoriNama = $item['kategori'];
             unset($item['kategori']);
             $item['category_id'] = $categories[$kategoriNama]->id;
 
-            $barangs[$item['kode']] = Barang::updateOrCreate(
+            $barang = Barang::firstOrCreate(
                 ['kode' => $item['kode']],
                 $item
             );
+
+            if (! $barang->wasRecentlyCreated) {
+                $semuaBarangBaru = false;
+            }
+
+            $barangs[$item['kode']] = $barang;
         }
 
-        // 4. Riwayat Transaksi Sintetis (hanya diisi jika tabel transaksi masih kosong)
-        if (StockTransaction::count() > 0) {
+        // 4. Riwayat Transaksi Sintetis: hanya dibuat pada pendataan awal yang bersih
+        // agar seeder berulang tidak menduplikasi log atau mengubah stok yang sudah berjalan.
+        if (StockTransaction::count() > 0 || ! $semuaBarangBaru) {
             return;
         }
 

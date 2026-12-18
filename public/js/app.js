@@ -78,59 +78,6 @@ window.InventoryUI = (function () {
     }
   }
 
-  /**
-   * Menghasilkan SVG QR Code visual deterministik berbasis kode barang
-   * (dan jika library QRCode tersedia, dapat dipakai bersamaan).
-   */
-  function renderQrPreview(containerEl, codeText) {
-    if (!containerEl) return;
-    const size = 21;
-    let hash = 2166136261;
-    for (let i = 0; i < codeText.length; i++) {
-      hash ^= codeText.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-
-    const isFinder = (r, c) => {
-      const topLeft = r < 7 && c < 7;
-      const topRight = r < 7 && c >= size - 7;
-      const bottomLeft = r >= size - 7 && c < 7;
-      if (!topLeft && !topRight && !bottomLeft) return null;
-      const lr = r >= size - 7 ? r - (size - 7) : r;
-      const lc = c >= size - 7 ? c - (size - 7) : c;
-      if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
-      if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
-      return false;
-    };
-
-    let rects = '';
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        const finder = isFinder(r, c);
-        let filled = false;
-        if (finder !== null) {
-          filled = finder;
-        } else if (r === 7 || c === 7) {
-          filled = false;
-        } else {
-          const seed = Math.imul(hash ^ (r * 31 + c * 17), 2654435761) >>> 0;
-          filled = (seed & 1) === 1;
-        }
-        if (filled) {
-          rects += `<rect x="${c + 2}" y="${r + 2}" width="1" height="1" fill="#0F172A"/>`;
-        }
-      }
-    }
-
-    const total = size + 4;
-    containerEl.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="180" height="180" style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:6px;">
-        <rect width="${total}" height="${total}" fill="#FFFFFF"/>
-        ${rects}
-      </svg>
-    `;
-  }
-
   // Close modal when clicking backdrop
   document.addEventListener('click', function (e) {
     if (e.target.classList && e.target.classList.contains('modal-backdrop')) {
@@ -144,7 +91,6 @@ window.InventoryUI = (function () {
     closeModal,
     toggleSidebar,
     playBeep,
-    renderQrPreview,
     escapeHtml,
   };
 })();

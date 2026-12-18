@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Kelola Akun Staf — StokKita UMKM')
-@section('page_title', 'Kelola Akun Staf')
-@section('page_subtitle', 'Manajemen akun Admin dan Staf Gudang / Kasir tanpa pendaftaran publik')
+@section('title', 'Kelola Akun Pengguna')
+@section('page_title', 'Kelola Akun Pengguna')
+@section('page_subtitle', 'Atur akun dan akses pengguna sistem.')
 
 @section('topbar_actions')
     <button type="button" class="btn btn-accent" onclick="InventoryUI.openModal('modal-add-user')">
-        + Tambah Akun Staf
+        + Tambah Akun
     </button>
 @endsection
 
@@ -24,8 +24,7 @@
 
 <div class="card">
     <div class="card-header">
-        <h2 class="card-title">Daftar Pengguna Sistem</h2>
-        <span class="badge badge-neutral">Otorisasi Berbasis Peran</span>
+        <h2 class="card-title">Daftar Pengguna</h2>
     </div>
     <div class="table-wrap">
         <table class="table">
@@ -48,8 +47,8 @@
     @method('PATCH')
 </form>
 
-{{-- Modal Tambah Akun Staf --}}
-<x-modal id="modal-add-user" title="Tambah Akun Staf Baru" size="sm">
+{{-- Modal Tambah Akun --}}
+<x-modal id="modal-add-user" title="Tambah Akun Baru" size="sm">
     <form id="form-add-user" action="/admin/users" method="POST" onsubmit="createUser(event)">
         @csrf
         <div class="form-group">

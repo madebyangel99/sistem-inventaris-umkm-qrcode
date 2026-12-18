@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() ?? '' }}">
-    <title>@yield('title', 'StokKita UMKM — Inventaris & Scan QR')</title>
+    <title>@yield('title', 'Inventaris') | StokKita UMKM</title>
     <link rel="stylesheet" href="/css/app.css">
     @stack('styles')
 </head>
@@ -42,7 +42,7 @@
 
         <nav class="sidebar-nav" aria-label="Navigasi Utama">
             @if(!$isAdmin)
-                <div class="nav-section-label">Staf Gudang / Kasir</div>
+                <div class="nav-section-label">Menu Staf</div>
                 <a href="/staf/dashboard" class="nav-link {{ request()->is('staf/dashboard') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
@@ -52,33 +52,33 @@
                 <a href="/catat-stok" class="nav-link highlight-scan {{ request()->is('catat-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
-                        <span>Catat Stok (Scan QR)</span>
+                        <span>Catat Stok</span>
                     </span>
                 </a>
                 <a href="/daftar-stok" class="nav-link {{ request()->is('daftar-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                        <span>Lihat Daftar Stok</span>
+                        <span>Daftar Stok</span>
                     </span>
                 </a>
             @else
-                <div class="nav-section-label">Admin / Pemilik UMKM</div>
+                <div class="nav-section-label">Menu Admin</div>
                 <a href="/admin/dashboard" class="nav-link {{ request()->is('admin/dashboard') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-                        <span>Dashboard &amp; Peringatan</span>
+                        <span>Dashboard Admin</span>
                     </span>
                 </a>
                 <a href="/catat-stok" class="nav-link {{ request()->is('catat-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
-                        <span>Catat Stok (Scan QR)</span>
+                        <span>Catat Stok</span>
                     </span>
                 </a>
                 <a href="/daftar-stok" class="nav-link {{ request()->is('daftar-stok') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                        <span>Lihat Daftar Stok</span>
+                        <span>Daftar Stok</span>
                     </span>
                 </a>
                 <a href="/admin/restock" class="nav-link {{ request()->is('admin/restock') ? 'active' : '' }}">
@@ -91,7 +91,7 @@
                 <a href="/admin/barang" class="nav-link {{ request()->is('admin/barang') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                        <span>Kelola Data Barang (+ QR)</span>
+                        <span>Data Barang</span>
                     </span>
                 </a>
                 <a href="/admin/transaksi" class="nav-link {{ request()->is('admin/transaksi') ? 'active' : '' }}">
@@ -103,7 +103,7 @@
                 <a href="/admin/users" class="nav-link {{ request()->is('admin/users') ? 'active' : '' }}">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        <span>Kelola Akun Staf</span>
+                        <span>Kelola Akun</span>
                     </span>
                 </a>
             @endif
@@ -114,7 +114,7 @@
                 <div class="user-avatar">{{ $userInitial }}</div>
                 <div style="min-width:0;">
                     <div style="font-size:0.82rem;font-weight:600;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $userName }}</div>
-                    <div style="font-size:0.72rem;color:#94A3B8;">{{ $isAdmin ? 'Role: Admin' : 'Role: Staf' }}</div>
+                    <div style="font-size:0.72rem;color:#94A3B8;">{{ $isAdmin ? 'Admin' : 'Staf' }}</div>
                 </div>
             </div>
 
@@ -123,7 +123,7 @@
                 <button type="submit" class="nav-link" style="width:100%;border:none;cursor:pointer;text-align:left;color:#FCA5A5;background:rgba(220,38,38,0.12);">
                     <span class="nav-link-left">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                        <span>Keluar (Logout)</span>
+                        <span>Keluar</span>
                     </span>
                 </button>
             </form>
@@ -139,7 +139,7 @@
                 </button>
                 <div>
                     <h1 class="page-title">@yield('page_title', 'Dashboard')</h1>
-                    <p class="page-subtitle">@yield('page_subtitle', 'Pantau dan kelola stok barang secara real-time')</p>
+                    <p class="page-subtitle">@yield('page_subtitle', 'Pantau dan kelola stok barang.')</p>
                 </div>
             </div>
 

@@ -75,7 +75,59 @@ class StockService
     }
 
     /**
-     * Batalkan / koreksi transaksi yang salah input dan kembalikan stok barang secara atomik.
+     * Sesuaikan stok barang ke nilai target melalui jalur ledger terpusat.
+     *
+     * Dipakai oleh edit stok master barang agar setiap perubahan stok tercatat
+     * sebagai transaksi penyesuaian. Mengembalikan null bila stok target sama
+     * dengan stok saat ini (tidak ada perubahan).
+     *
+     * @throws ValidationException
+     */
+    public function adjustStock(
+        Barang|int $barang,
+        User $actor,
+        int $targetStok,
+        ?string $catatan = null
+    ): ?StockTransaction {
+        if ($targetStok < 0) {
+            throw ValidationException::withMessages([
+                'stok' => 'Stok tidak boleh bernilai negatif.',
+            ]);
+        }
+
+        $barangId = $barang instanceof Barang ? $barang->id : $barang;
+
+        return DB::transaction(function () use ($barangId, $actor, $targetStok, $catatan) {
+            /** @var Barang $lockedBarang */
+            $lockedBarang = Barang::whereKey($barangId)->lockForUpdate()->firstOrFail();
+
+            $stokSebelum = (int) $lockedBarang->stok;
+            if ($stokSebelum === $targetStok) {
+                return null;
+            }
+
+            $lockedBarang->update([
+                'stok' => $targetStok,
+            ]);
+
+            $trx = StockTransaction::create([
+                'barang_id' => $lockedBarang->id,
+                'user_id' => $actor->id,
+                'jenis' => StockTransaction::JENIS_PENYESUAIAN,
+                'jumlah' => abs($targetStok - $stokSebelum),
+                'stok_sebelum' => $stokSebelum,
+                'stok_sesudah' => $targetStok,
+                'catatan' => $catatan !== null && trim($catatan) !== '' ? trim($catatan) : null,
+            ]);
+
+            return $trx->load(['barang.category', 'user']);
+        });
+    }
+
+    /**
+     * Batalkan / koreksi transaksi masuk atau keluar terbaru dan kembalikan stok
+     * secara atomik. Transaksi penyesuaian tidak dapat dihapus langsung;
+     * transaksi yang lebih lama juga ditolak agar ledger konsisten.
      *
      * @throws ValidationException
      */
@@ -88,15 +140,46 @@ class StockService
             /** @var Barang $lockedBarang */
             $lockedBarang = Barang::whereKey($lockedTrx->barang_id)->lockForUpdate()->firstOrFail();
 
-            if ($lockedTrx->jenis === StockTransaction::JENIS_KELUAR) {
-                $restoredStok = (int) $lockedBarang->stok + (int) $lockedTrx->jumlah;
-            } else {
-                if ((int) $lockedBarang->stok < (int) $lockedTrx->jumlah) {
-                    throw ValidationException::withMessages([
-                        'transaksi' => "Transaksi masuk tidak dapat dibatalkan karena sebagian stok sudah terpakai (sisa stok saat ini: {$lockedBarang->stok} {$lockedBarang->satuan}).",
-                    ]);
-                }
-                $restoredStok = (int) $lockedBarang->stok - (int) $lockedTrx->jumlah;
+            if ($lockedTrx->jenis === StockTransaction::JENIS_PENYESUAIAN) {
+                throw ValidationException::withMessages([
+                    'transaksi' => 'Transaksi penyesuaian stok tidak dapat dibatalkan langsung. Lakukan penyesuaian stok melalui edit data barang bila diperlukan.',
+                ]);
+            }
+
+            if (! in_array($lockedTrx->jenis, [StockTransaction::JENIS_MASUK, StockTransaction::JENIS_KELUAR], true)) {
+                throw ValidationException::withMessages([
+                    'transaksi' => 'Jenis transaksi tidak dikenali sehingga tidak dapat dibatalkan.',
+                ]);
+            }
+
+            $hasNewerTransaction = StockTransaction::where('barang_id', $lockedTrx->barang_id)
+                ->where('id', '>', $lockedTrx->id)
+                ->exists();
+
+            if ($hasNewerTransaction) {
+                throw ValidationException::withMessages([
+                    'transaksi' => 'Hanya transaksi terbaru untuk barang ini yang dapat dibatalkan agar riwayat stok tetap konsisten.',
+                ]);
+            }
+
+            $currentStok = (int) $lockedBarang->stok;
+            if ($currentStok !== (int) $lockedTrx->stok_sesudah) {
+                throw ValidationException::withMessages([
+                    'transaksi' => 'Stok barang saat ini tidak cocok dengan catatan transaksi terakhir. Periksa kembali riwayat stok sebelum melakukan koreksi.',
+                ]);
+            }
+
+            $restoredStok = (int) $lockedTrx->stok_sebelum;
+            if ($restoredStok < 0) {
+                throw ValidationException::withMessages([
+                    'transaksi' => 'Pembatalan akan menghasilkan stok negatif sehingga ditolak.',
+                ]);
+            }
+
+            if ($lockedTrx->jenis === StockTransaction::JENIS_MASUK && $currentStok < (int) $lockedTrx->jumlah) {
+                throw ValidationException::withMessages([
+                    'transaksi' => "Transaksi masuk tidak dapat dibatalkan karena sebagian stok sudah terpakai (sisa stok saat ini: {$lockedBarang->stok} {$lockedBarang->satuan}).",
+                ]);
             }
 
             $lockedBarang->update([

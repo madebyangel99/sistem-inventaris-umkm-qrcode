@@ -5,13 +5,20 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Barang;
 use App\Models\Category;
+use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class BarangController extends Controller
 {
+    public function __construct(
+        private readonly StockService $stockService
+    ) {
+    }
+
     public function index(): View
     {
         $categories = Category::orderBy('nama')->pluck('nama')->all();
@@ -123,26 +130,62 @@ class BarangController extends Controller
             ? (int) $validated['stok_ideal']
             : max($stokMin * 2, $stokMin + 5, 10);
 
-        $barang->update([
-            'category_id' => $category->id,
-            'kode' => $validated['kode'],
-            'nama' => trim($validated['nama']),
-            'satuan' => trim($validated['satuan']),
-            'stok' => (int) $validated['stok'],
-            'stok_minimum' => $stokMin,
-            'stok_ideal' => $stokIdeal,
-            'harga_beli' => $validated['harga_beli'] ?? null,
-        ]);
+        $targetStok = (int) $validated['stok'];
+        $stockAdjusted = false;
+
+        DB::transaction(function () use ($request, $barang, $category, $validated, $stokMin, $stokIdeal, $targetStok, &$stockAdjusted) {
+            /** @var Barang $lockedBarang */
+            $lockedBarang = Barang::whereKey($barang->id)->lockForUpdate()->firstOrFail();
+
+            $lockedBarang->update([
+                'category_id' => $category->id,
+                'kode' => $validated['kode'],
+                'nama' => trim($validated['nama']),
+                'satuan' => trim($validated['satuan']),
+                'stok_minimum' => $stokMin,
+                'stok_ideal' => $stokIdeal,
+                'harga_beli' => $validated['harga_beli'] ?? null,
+            ]);
+
+            if ($targetStok !== (int) $lockedBarang->stok) {
+                $this->stockService->adjustStock(
+                    $lockedBarang,
+                    $request->user(),
+                    $targetStok,
+                    'Penyesuaian stok melalui edit data barang'
+                );
+                $stockAdjusted = true;
+            }
+        });
+
+        $barang->refresh();
+        $message = "Data barang \"{$barang->nama}\" ({$barang->kode}) berhasil diperbarui.";
+        if ($stockAdjusted) {
+            $message .= ' Perubahan stok dicatat sebagai transaksi penyesuaian.';
+        }
 
         return redirect()
             ->route('admin.barang')
-            ->with('success', "Data barang \"{$barang->nama}\" ({$barang->kode}) berhasil diperbarui.");
+            ->with('success', $message);
     }
 
     public function destroy(Barang $barang): RedirectResponse
     {
         $nama = $barang->nama;
         $kode = $barang->kode;
+
+        if ($barang->stockTransactions()->exists()) {
+            return redirect()
+                ->route('admin.barang')
+                ->with('error', "Barang \"{$nama}\" ({$kode}) tidak dapat dihapus karena sudah memiliki riwayat transaksi stok. Riwayat transaksi harus tetap utuh.");
+        }
+
+        if ((int) $barang->stok > 0) {
+            return redirect()
+                ->route('admin.barang')
+                ->with('error', "Barang \"{$nama}\" ({$kode}) tidak dapat dihapus karena masih memiliki stok {$barang->stok} {$barang->satuan}. Kosongkan stok terlebih dahulu melalui transaksi resmi.");
+        }
+
         $barang->delete();
 
         return redirect()

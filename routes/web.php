@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Admin\BarangController;
+use App\Http\Controllers\Admin\BarangQrController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\TransaksiController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BarangDetailController;
 use App\Http\Controllers\StafDashboardController;
 use App\Http\Controllers\StokController;
 use Illuminate\Support\Facades\Auth;
@@ -51,6 +53,9 @@ Route::middleware(['auth', 'role:staf,admin'])->group(function () {
     Route::get('/catat-stok', [StokController::class, 'create'])->name('stok.catat');
     Route::post('/catat-stok', [StokController::class, 'store'])->name('stok.store');
     Route::get('/daftar-stok', [StokController::class, 'index'])->name('stok.daftar');
+
+    // Halaman detail barang yang dituju oleh QR Code (wajib login Admin/Staf)
+    Route::get('/barang/{barang}', [BarangDetailController::class, 'show'])->name('barang.show');
 });
 
 // Area Khusus Admin / Pemilik UMKM (Dilindungi middleware role:admin -> 403 Forbidden bagi Staf)
@@ -58,11 +63,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::get('/restock', [AdminDashboardController::class, 'restock'])->name('restock');
 
-    // CRUD Entitas 1: Data Master Barang (+ Label QR)
+    // CRUD Entitas 1: Data Master Barang (+ Label QR asli)
     Route::get('/barang', [BarangController::class, 'index'])->name('barang');
     Route::post('/barang', [BarangController::class, 'store'])->name('barang.store');
     Route::put('/barang/{barang}', [BarangController::class, 'update'])->name('barang.update');
     Route::delete('/barang/{barang}', [BarangController::class, 'destroy'])->name('barang.destroy');
+    Route::get('/barang/{barang}/qr', [BarangQrController::class, 'svg'])->name('barang.qr');
+    Route::get('/barang/{barang}/label', [BarangQrController::class, 'label'])->name('barang.label');
 
     // CRUD & Audit Entitas 2: Riwayat Transaksi Stok (+ Rollback Koreksi & CSV)
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi');
@@ -75,4 +82,5 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::patch('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
     Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
+
 });

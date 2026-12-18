@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Catat Stok (Scan QR) — StokKita UMKM')
+@section('title', 'Catat Stok')
 @section('page_title', 'Catat Stok Masuk / Keluar')
-@section('page_subtitle', 'Fitur Inovasi Utama: Pindai QR Code atau cari manual dengan validasi anti-salah input')
+@section('page_subtitle', 'Pindai QR barang atau cari nama barang secara manual.')
 
 @section('content')
 <div class="grid grid-cols-1 gap-4" style="max-width:980px;margin:0 auto;">
@@ -28,7 +28,7 @@
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
             <div>
-                <strong>Validasi Server Menolak Transaksi:</strong> {{ $errors->first() }}
+                <strong>Transaksi tidak dapat disimpan:</strong> {{ $errors->first() }}
             </div>
         </div>
     @endif
@@ -40,7 +40,7 @@
                 <h2 class="card-title">1. Pilih Barang</h2>
                 <button type="button" id="btn-toggle-camera" class="btn btn-accent btn-sm" onclick="toggleQrCamera()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    <span id="camera-btn-label">Buka Kamera Scan QR</span>
+                    <span id="camera-btn-label">Buka Kamera QR</span>
                 </button>
             </div>
             <div class="card-body">
@@ -57,7 +57,7 @@
 
                 {{-- Pencarian Manual (Autocomplete) --}}
                 <div class="form-group" style="margin-bottom:0.5rem;">
-                    <label for="manual-search" class="form-label">Input Manual (Kode atau Nama Barang)</label>
+                    <label for="manual-search" class="form-label">Cari Barang</label>
                     <div style="position:relative;">
                         <input
                             id="manual-search"
@@ -82,7 +82,7 @@
         {{-- Kolom Kanan: Detail Barang & Form Jumlah --}}
         <div class="card">
             <div class="card-header">
-                <h2 class="card-title">2. Detail &amp; Jumlah Transaksi</h2>
+                <h2 class="card-title">2. Detail Transaksi</h2>
                 <span id="mode-indicator-badge" class="badge badge-habis">Mode: Barang Keluar (-)</span>
             </div>
             <div class="card-body">
@@ -143,7 +143,7 @@
                             type="text"
                             value="{{ old('catatan', '') }}"
                             class="form-control"
-                            placeholder="Contoh: Penjualan tunai / Kulakan Supplier A / Rusak"
+                            placeholder="Contoh: Penjualan, pemakaian, atau barang rusak."
                         >
                     </div>
 
@@ -248,6 +248,42 @@
         list.classList.remove('hidden');
     };
 
+    function findItemByScannedPayload(rawPayload) {
+        const raw = String(rawPayload || '').trim();
+        if (!raw) return null;
+
+        const byCode = items.find(it => it.kode.toUpperCase() === raw.toUpperCase());
+        if (byCode) return byCode;
+
+        try {
+            const url = new URL(raw, window.location.origin);
+            const pathMatch = url.pathname.match(/^\/barang\/(\d+)\/?$/i);
+            if (pathMatch) {
+                const byId = items.find(it => Number(it.id) === Number(pathMatch[1]));
+                if (byId) return byId;
+            }
+            const kodeParam = url.searchParams.get('kode');
+            if (kodeParam) {
+                return items.find(it => it.kode.toUpperCase() === kodeParam.trim().toUpperCase()) || null;
+            }
+        } catch (_) {
+            // Bukan URL; perlakukan sebagai kode biasa.
+        }
+
+        return null;
+    }
+
+    window.selectScannedPayload = function (rawPayload) {
+        const found = findItemByScannedPayload(rawPayload);
+        if (!found) {
+            document.getElementById('autocomplete-list').classList.add('hidden');
+            InventoryUI.showToast('QR Code atau kode barang tidak dikenali: ' + String(rawPayload || '').trim(), 'danger');
+            return false;
+        }
+        window.selectItemByCode(found.kode);
+        return true;
+    };
+
     window.selectItemByCode = function (kode) {
         const found = items.find(it => it.kode.toUpperCase() === String(kode || '').trim().toUpperCase());
         document.getElementById('autocomplete-list').classList.add('hidden');
@@ -314,8 +350,9 @@
 
     window.simulateScan = function (kode) {
         InventoryUI.playBeep();
-        selectItemByCode(kode);
-        InventoryUI.showToast('QR Code terbaca: ' + kode, 'success');
+        if (window.selectScannedPayload(kode)) {
+            InventoryUI.showToast('QR Code terbaca: ' + kode, 'success');
+        }
     };
 
     window.toggleQrCamera = async function () {
@@ -325,7 +362,7 @@
         if (cameraActive) {
             cameraActive = false;
             wrap.classList.add('hidden');
-            label.textContent = 'Buka Kamera Scan QR';
+            label.textContent = 'Buka Kamera QR';
             if (qrScanner) {
                 try { await qrScanner.stop(); } catch (_) {}
             }
@@ -344,8 +381,9 @@
                     { fps: 10, qrbox: { width: 220, height: 220 } },
                     (decodedText) => {
                         InventoryUI.playBeep();
-                        selectItemByCode(decodedText);
-                        InventoryUI.showToast('QR terpindai: ' + decodedText, 'success');
+                        if (window.selectScannedPayload(decodedText)) {
+                            InventoryUI.showToast('QR terpindai: ' + decodedText, 'success');
+                        }
                     }
                 );
             } catch (err) {

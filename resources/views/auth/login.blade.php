@@ -1,6 +1,6 @@
 @extends('layouts.guest')
 
-@section('title', 'Login — StokKita UMKM')
+@section('title', 'Login')
 
 @section('content')
 <div class="card" style="box-shadow:var(--shadow-lg);overflow:hidden;">
@@ -15,14 +15,14 @@
             </div>
             <div>
                 <h1 style="margin:0;font-size:1.25rem;font-weight:800;letter-spacing:-0.01em;">StokKita UMKM</h1>
-                <p style="margin:0.15rem 0 0;font-size:0.82rem;color:#94A3B8;">Sistem Inventaris &amp; Peringatan Stok Minimum</p>
+                <p style="margin:0.15rem 0 0;font-size:0.82rem;color:#94A3B8;">Sistem Inventaris &amp; QR Barang</p>
             </div>
         </div>
     </div>
 
     <div class="card-body" style="padding:1.5rem;">
         <h2 style="margin:0 0 0.25rem;font-size:1.05rem;font-weight:700;color:var(--primary);">Masuk ke Akun Anda</h2>
-        <p class="text-muted text-sm" style="margin:0 0 1.25rem;">Gunakan akun Staf Gudang atau Admin yang didaftarkan oleh Pemilik.</p>
+        <p class="text-muted text-sm" style="margin:0 0 1.25rem;">Masuk menggunakan akun Admin atau Staf.</p>
 
         {{-- Alert error dari server Laravel atau validasi client --}}
         <div id="login-error-box" class="alert alert-danger mb-4 {{ session('error') ? '' : 'hidden' }}" role="alert">
@@ -91,7 +91,7 @@
         {{-- Akses Cepat Akun Demo (Seeder Database) --}}
         <div style="margin-top:1.35rem;padding-top:1rem;border-top:1px dashed var(--border-subtle);">
             <p class="text-xs text-muted" style="margin:0 0 0.6rem;">
-                <strong>Akses Cepat Akun Demo:</strong> (Akun staf dibuatkan oleh Admin, tanpa registrasi publik)
+                <strong>Akun Demo:</strong>
             </p>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" class="btn btn-outline btn-sm" onclick="demoFill('staf@umkm.id', 'staf123', '/staf/dashboard')">

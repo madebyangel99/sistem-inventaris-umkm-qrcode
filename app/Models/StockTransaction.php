@@ -12,6 +12,7 @@ class StockTransaction extends Model
 
     public const JENIS_MASUK = 'masuk';
     public const JENIS_KELUAR = 'keluar';
+    public const JENIS_PENYESUAIAN = 'penyesuaian';
 
     protected $fillable = [
         'barang_id',
@@ -41,6 +42,10 @@ class StockTransaction extends Model
 
     public function getJenisLabelAttribute(): string
     {
-        return $this->jenis === self::JENIS_KELUAR ? 'Keluar' : 'Masuk';
+        return match ($this->jenis) {
+            self::JENIS_KELUAR => 'Keluar',
+            self::JENIS_PENYESUAIAN => 'Penyesuaian',
+            default => 'Masuk',
+        };
     }
 }

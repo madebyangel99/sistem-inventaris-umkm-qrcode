@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Pemilik — StokKita UMKM')
-@section('page_title', 'Dashboard Pemilik & Pusat Peringatan')
-@section('page_subtitle', 'Kontrol menyeluruh stok minimum, estimasi hari habis, dan pergerakan barang')
+@section('title', 'Dashboard Admin')
+@section('page_title', 'Dashboard Admin')
+@section('page_subtitle', 'Ringkasan stok dan aktivitas inventaris.')
 
 @php
     $skuVal = $totalSku ?? 0;
@@ -17,22 +17,22 @@
 @endphp
 
 @section('topbar_actions')
-    <a href="/admin/restock" class="btn btn-danger-soft btn-sm">Lihat Daftar Belanja ({{ $restockVal }})</a>
+    <a href="/admin/restock" class="btn btn-danger-soft btn-sm">Daftar Restock ({{ $restockVal }})</a>
     <a href="/admin/barang" class="btn btn-accent btn-sm">+ Kelola Barang</a>
 @endsection
 
 @section('content')
 {{-- 4 Kartu Statistik Utama --}}
 <div class="grid grid-cols-4 gap-4 mb-4">
-    <x-stat-card label="Total Jenis Barang (SKU)" :value="(string) $skuVal" :meta="$katCnt . ' kategori aktif'" tone="primary">
+    <x-stat-card label="Total Jenis Barang" :value="(string) $skuVal" :meta="$katCnt . ' kategori aktif'" tone="primary">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
     </x-stat-card>
 
-    <x-stat-card label="Barang Status Aman" :value="(string) $amanVal" meta="Stok di atas batas minimum" tone="accent">
+    <x-stat-card label="Stok Aman" :value="(string) $amanVal" meta="Di atas batas minimum" tone="accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
     </x-stat-card>
 
-    <x-stat-card label="Perlu Restock / Menipis" :value="(string) $restockVal" meta="Klik untuk buka Daftar Belanja" tone="danger" href="/admin/restock">
+    <x-stat-card label="Perlu Restock" :value="(string) $restockVal" meta="Lihat daftar restock" tone="danger" href="/admin/restock">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     </x-stat-card>
 
@@ -46,8 +46,8 @@
     <div class="card">
         <div class="card-header">
             <div>
-                <h2 class="card-title">Peringatan Stok Minimum (Low-Stock Alert)</h2>
-                <p class="text-xs text-muted" style="margin:0.15rem 0 0;">Diurutkan dari yang paling kritis (stok 0 di paling atas)</p>
+                <h2 class="card-title">Peringatan Stok Minimum</h2>
+                <p class="text-xs text-muted" style="margin:0.15rem 0 0;">Barang dengan stok terendah ditampilkan di atas.</p>
             </div>
             <a href="/admin/restock" class="btn btn-outline btn-sm">Buka Restock</a>
         </div>
@@ -93,8 +93,8 @@
     <div class="card">
         <div class="card-header">
             <div>
-                <h2 class="card-title">5 Barang Paling Laris / Sering Keluar</h2>
-                <p class="text-xs text-muted" style="margin:0.15rem 0 0;">Berdasarkan akumulasi transaksi keluar 30 hari terakhir</p>
+                <h2 class="card-title">Barang Paling Sering Keluar</h2>
+                <p class="text-xs text-muted" style="margin:0.15rem 0 0;">Total barang keluar dalam 30 hari terakhir.</p>
             </div>
             <span class="badge badge-neutral">30 Hari Terakhir</span>
         </div>
