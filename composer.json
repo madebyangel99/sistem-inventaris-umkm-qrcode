@@ -52,8 +52,14 @@
             "dont-discover": []
         }
     },
+    "conflict": {
+        "symfony/css-selector": ">=7.0",
+        "symfony/event-dispatcher": ">=7.0",
+        "symfony/string": ">=7.0"
+    },
     "config": {
         "optimize-autoloader": true,
+        "platform-check": false,
         "preferred-install": "dist",
         "sort-packages": true,
         "allow-plugins": {
