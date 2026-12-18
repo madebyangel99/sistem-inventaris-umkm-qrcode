@@ -27,7 +27,13 @@ $app = new Illuminate\Foundation\Application(
 |
 */
 
-if (isset($_ENV['VERCEL']) || isset($_SERVER['VERCEL']) || getenv('VERCEL')) {
+if (
+    isset($_ENV['VERCEL'])
+    || isset($_SERVER['VERCEL'])
+    || getenv('VERCEL')
+    || str_starts_with((string) ($_ENV['APP_CONFIG_CACHE'] ?? getenv('APP_CONFIG_CACHE') ?: ''), '/tmp/')
+    || ! is_writable(dirname(__DIR__).'/storage')
+) {
     $storagePath = '/tmp/storage';
     $app->useStoragePath($storagePath);
 
